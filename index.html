@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Game Hub</title>
+<!--
+  Standalone launcher — just open this file in a browser.
+
+  It expects this layout next to it:
+    cards/index.html        checkmate/index.html
+    death-wish/index.html   neon-swarm/index.html
+
+  To add/remove a game, copy one <a class="game"> block below and edit:
+    data-id     -> id used in the URL hash (#cards)
+    href        -> path to the game's index.html
+    data-title  -> name shown in the top bar
+    icon src    -> path to its icon.svg
+    --accent / --glow -> accent colour and the same colour as "r,g,b"
+-->
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{height:100%}
+
+  :root{
+    --ink:#eef0f7;
+    --muted:#9aa1b8;
+    --line:rgba(255,255,255,.09);
+    --radius:22px;
+  }
+
+  body{
+    margin:0;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    background:#07070c;
+    color:var(--ink);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  body.locked{overflow:hidden}
+
+  /* ---------- ambient background ---------- */
+  .bg{
+    position:fixed;inset:0;z-index:-2;
+    background:radial-gradient(120% 85% at 50% -15%,#15152e 0%,#09090f 55%,#050508 100%);
+  }
+  .glow{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+  .glow i{
+    position:absolute;display:block;border-radius:50%;
+    filter:blur(90px);opacity:.38;
+    animation:drift 22s ease-in-out infinite alternate;
+  }
+  .glow i:nth-child(1){width:46vmax;height:46vmax;left:-14vmax;top:-16vmax;background:#5b3df5}
+  .glow i:nth-child(2){width:38vmax;height:38vmax;right:-12vmax;top:6vmax;background:#0ea5b7;animation-duration:27s}
+  .glow i:nth-child(3){width:42vmax;height:42vmax;left:28vmax;bottom:-22vmax;background:#b83ad4;animation-duration:31s}
+  @keyframes drift{
+    from{transform:translate3d(0,0,0) scale(1)}
+    to{transform:translate3d(3vmax,4vmax,0) scale(1.14)}
+  }
+  @media (prefers-reduced-motion:reduce){ .glow i{animation:none} }
+
+  /* ---------- layout ---------- */
+  .wrap{width:min(1120px,100%);margin:0 auto;padding:0 1.5rem}
+
+  header.wrap{padding:clamp(2.4rem,6vw,4.2rem) 0 2rem}
+
+  .brand{display:flex;align-items:center;gap:.7rem}
+  .logo{
+    width:36px;height:36px;border-radius:11px;
+    display:grid;place-items:center;
+    background:linear-gradient(135deg,#7c5cff,#22d3ee);
+    box-shadow:0 10px 30px -10px rgba(124,92,255,.9);
+  }
+  .logo svg{width:18px;height:18px;display:block}
+  .eyebrow{
+    font-size:.72rem;font-weight:700;letter-spacing:.22em;
+    text-transform:uppercase;color:#b9bfd6;
+  }
+
+  h1{
+    margin:1.1rem 0 .7rem;
+    font-size:clamp(1.95rem,4.6vw,3rem);
+    line-height:1.08;
+    letter-spacing:-.025em;
+    font-weight:800;
+  }
+  .grad{
+    background:linear-gradient(100deg,#a78bfa 0%,#60a5fa 45%,#34d399 100%);
+    -webkit-background-clip:text;background-clip:text;
+    color:transparent;
+  }
+  .lede{
+    margin:0;max-width:60ch;
+    color:var(--muted);font-size:1rem;line-height:1.6;
+  }
+
+  /* ---------- game grid ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(248px,1fr));
+    gap:1.15rem;
+    padding-bottom:4.5rem;
+  }
+
+  .game{
+    position:relative;isolation:isolate;
+    display:flex;flex-direction:column;
+    padding:1.55rem 1.55rem 1.35rem;
+    border-radius:var(--radius);
+    border:1px solid var(--line);
+    background:linear-gradient(170deg,rgba(255,255,255,.075),rgba(255,255,255,.022));
+    color:inherit;text-decoration:none;
+    overflow:hidden;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+    transition:transform .28s cubic-bezier(.2,.75,.3,1),border-color .28s,box-shadow .28s;
+  }
+  .game::after{
+    content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+    background:radial-gradient(120% 100% at 100% 0%,rgba(var(--glow),.30),transparent 58%);
+    opacity:.75;transition:opacity .3s ease;
+  }
+  .game:hover{
+    transform:translateY(-6px);
+    border-color:rgba(var(--glow),.5);
+    box-shadow:0 26px 52px -26px rgba(var(--glow),.85);
+  }
+  .game:hover::after{opacity:1}
+  .game:focus-visible{outline:2px solid rgba(var(--glow),.9);outline-offset:3px}
+
+  .num{
+    position:absolute;top:1.15rem;right:1.3rem;
+    font-size:.7rem;letter-spacing:.18em;
+    color:rgba(255,255,255,.26);
+    font-variant-numeric:tabular-nums;
+  }
+
+  .game-icon{
+    width:64px;height:64px;margin-bottom:1.1rem;
+    border-radius:18px;
+    display:grid;place-items:center;
+    background:rgba(var(--glow),.14);
+    border:1px solid rgba(var(--glow),.34);
+    box-shadow:0 0 26px -8px rgba(var(--glow),.85);
+  }
+  .game-icon img{
+    width:38px;height:38px;display:block;
+    filter:drop-shadow(0 3px 10px rgba(var(--glow),.55));
+  }
+  .game-icon .fallback{
+    font-size:1.55rem;font-weight:800;
+    color:rgb(var(--glow));
+  }
+
+  .game h2{
+    margin:0 0 .45rem;
+    font-size:1.18rem;letter-spacing:-.012em;font-weight:750;
+  }
+  .game p{
+    margin:0;color:var(--muted);
+    font-size:.9rem;line-height:1.55;
+  }
+
+  .play{
+    margin-top:1.45rem;align-self:flex-start;
+    display:inline-flex;align-items:center;gap:.55rem;
+    padding:.58rem 1.05rem;border-radius:999px;
+    font-size:.84rem;font-weight:650;color:#fff;
+    background:rgba(var(--glow),.16);
+    border:1px solid rgba(var(--glow),.42);
+    transition:background .25s ease,border-color .25s ease;
+  }
+  .play svg{width:15px;height:15px;transition:transform .25s ease}
+  .game:hover .play{background:rgba(var(--glow),.3);border-color:rgba(var(--glow),.7)}
+  .game:hover .play svg{transform:translateX(4px)}
+
+  /* ---------- full-screen stage ---------- */
+  .stage{
+    position:fixed;inset:0;z-index:50;
+    display:flex;flex-direction:column;
+    background:#05050a;
+    opacity:0;visibility:hidden;
+    transform:scale(1.012);
+    transition:opacity .22s ease,transform .22s ease,visibility .22s;
+  }
+  .stage.open{opacity:1;visibility:visible;transform:none}
+
+  .stage-bar{
+    display:flex;align-items:center;gap:.55rem;
+    padding:.6rem .75rem;
+    background:rgba(12,12,20,.92);
+    border-bottom:1px solid var(--line);
+    backdrop-filter:blur(12px);
+  }
+  .stage-title{
+    flex:1;min-width:0;text-align:center;
+    font-size:.85rem;font-weight:650;letter-spacing:.02em;
+    color:#dfe4f2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.42rem;
+    height:36px;padding:0 .8rem;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.05);
+    color:#e7eaf5;
+    font:inherit;font-size:.82rem;font-weight:600;
+    text-decoration:none;cursor:pointer;
+    transition:background .2s ease,border-color .2s ease;
+  }
+  .btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+  .btn:focus-visible{outline:2px solid #7c5cff;outline-offset:2px}
+  .btn.icon{width:36px;padding:0}
+  .btn svg{width:16px;height:16px;display:block}
+  .btn .label{display:none}
+  @media (min-width:640px){ .btn .label{display:inline} }
+
+  .stage-body{position:relative;flex:1;min-height:0;background:#000}
+  #frame{
+    position:absolute;inset:0;
+    width:100%;height:100%;
+    border:0;display:block;background:#000;
+  }
+
+  .loader{
+    position:absolute;inset:0;z-index:2;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;
+    background:#05050a;
+    pointer-events:none;
+    transition:opacity .3s ease;
+  }
+  .loader.hidden{opacity:0}
+  .spinner{
+    width:38px;height:38px;border-radius:50%;
+    border:3px solid rgba(255,255,255,.12);
+    border-top-color:#8b6cff;
+    animation:spin .9s linear infinite;
+  }
+  .loader span{
+    font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;
+    color:#7d84a0;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){ .spinner{animation-duration:2.4s} }
+
+  @media (max-width:520px){
+    .wrap{padding:0 1.1rem}
+    .grid{gap:.9rem;padding-bottom:3rem}
+    .game{padding:1.3rem 1.3rem 1.15rem}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"></div>
+<div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="wrap">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7.5" height="7.5" rx="2"/>
+        <rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/>
+        <rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/>
+        <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>
+      </svg>
+    </span>
+    <span class="eyebrow">Game Hub</span>
+  </div>
+
+  <h1>Pick a game and <span class="grad">press play.</span></h1>
+  <p class="lede">Four games, one launcher. Each one opens full-screen inside this page — use the back button or Esc to return.</p>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+
+    <a class="game" href="cards/index.html" data-id="cards" data-title="Cards"
+       style="--accent:#8b5cf6;--glow:139,92,246">
+      <span class="num">01</span>
+      <span class="game-icon">
+        <img src="cards/icon.svg" alt="" data-fallback="C">
+      </span>
+      <h2>Cards</h2>
+      <p>Cards, shuffled and ready for a hand.</p>
+      <span class="play">
+        Play
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
+      </span>
+    </a>
+
+    <a class="game" href="checkmate/index.html" data-id="checkmate" data-title="Checkmate"
+       style="--accent:#f59e0b;--glow:245,158,11">
+      <span class="num">02</span>
+      <span class="game-icon">
+        <img src="checkmate/icon.svg" alt="" data-fallback="Q">
+      </span>
+      <h2>Checkmate</h2>
+      <p>Chess across four scene themes — atelier, candy, orbital, woodland.</p>
+      <span class="play">
+        Play
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
+      </span>
+    </a>
+
+    <a class="game" href="death-wish/index.html" data-id="death-wish" data-title="Death Wish"
+       style="--accent:#f43f5e;--glow:244,63,94">
+      <span class="num">03</span>
+      <span class="game-icon">
+        <img src="death-wish/icon.svg" alt="" data-fallback="D">
+      </span>
+      <h2>Death Wish</h2>
+      <p>A dark little puzzle to pick apart.</p>
+      <span class="play">
+        Play
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
+      </span>
+    </a>
+
+    <a class="game" href="neon-swarm/index.html" data-id="neon-swarm" data-title="Neon Swarm"
+       style="--accent:#22d3ee;--glow:34,211,238">
+      <span class="num">04</span>
+      <span class="game-icon">
+        <img src="neon-swarm/icon.svg" alt="" data-fallback="N">
+      </span>
+      <h2>Neon Swarm</h2>
+      <p>Neon-lit arcade action against the swarm.</p>
+      <span class="play">
+        Play
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
+      </span>
+    </a>
+
+  </div>
+</main>
+
+<!-- full-screen game stage -->
+<section class="stage" id="stage" aria-hidden="true">
+  <div class="stage-bar">
+    <button class="btn" id="close-btn" type="button" aria-label="Back to game list">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+      <span class="label">Back</span>
+    </button>
+
+    <span class="stage-title" id="stage-title">Game</span>
+
+    <button class="btn icon" id="reload-btn" type="button" aria-label="Restart game">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+    </button>
+
+    <a class="btn icon" id="newtab-btn" href="#" target="_blank" rel="noopener" aria-label="Open in new tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+    </a>
+
+    <button class="btn icon" id="fs-btn" type="button" aria-label="Full screen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg>
+    </button>
+  </div>
+
+  <div class="stage-body">
+    <iframe id="frame" src="about:blank" title="Game" allow="fullscreen; autoplay; gamepad; pointer-lock"></iframe>
+    <div class="loader" id="loader"><div class="spinner"></div><span>Loading</span></div>
+  </div>
+</section>
+
+<script>
+(function () {
+  "use strict";
+
+  var stage   = document.getElementById("stage");
+  var frame   = document.getElementById("frame");
+  var loader  = document.getElementById("loader");
+  var titleEl = document.getElementById("stage-title");
+  var fsBtn   = document.getElementById("fs-btn");
+  var newTab  = document.getElementById("newtab-btn");
+
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".game"));
+  var byId = {};
+  cards.forEach(function (c) { byId[c.dataset.id] = c; });
+
+  var openId = null;
+
+  function show(id) {
+    var card = byId[id];
+    if (!card) { hide(); return; }
+
+    if (openId !== id) {
+      openId = id;
+      titleEl.textContent = card.dataset.title || id;
+      loader.classList.remove("hidden");
+      frame.src = card.getAttribute("href");
+      newTab.href = card.getAttribute("href");
+    }
+    stage.classList.add("open");
+    stage.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+  }
+
+  function hide() {
+    if (openId === null && !stage.classList.contains("open")) return;
+    openId = null;
+    stage.classList.remove("open");
+    stage.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("locked");
+    loader.classList.remove("hidden");
+    frame.src = "about:blank";
+  }
+
+  function syncFromHash() {
+    var id = decodeURIComponent(location.hash.replace(/^#/, ""));
+    if (id && byId[id]) show(id);
+    else hide();
+  }
+
+  window.addEventListener("hashchange", syncFromHash);
+
+  cards.forEach(function (card) {
+    card.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      var id = card.dataset.id;
+      if (location.hash.replace(/^#/, "") === id) syncFromHash();
+      else location.hash = id;
+    });
+  });
+
+  frame.addEventListener("load", function () {
+    var src = frame.getAttribute("src") || "";
+    if (!src || src === "about:blank") return;
+    loader.classList.add("hidden");
+    try { frame.focus(); } catch (err) {}
+  });
+
+  function closeStage() {
+    if (!stage.classList.contains("open")) return;
+    try {
+      history.replaceState(null, "", location.pathname + location.search);
+      hide();
+    } catch (err) {
+      location.hash = "";
+    }
+  }
+
+  document.getElementById("close-btn").addEventListener("click", closeStage);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && stage.classList.contains("open")) closeStage();
+  });
+
+  document.getElementById("reload-btn").addEventListener("click", function () {
+    if (!openId) return;
+    loader.classList.remove("hidden");
+    frame.src = byId[openId].getAttribute("href") + "?r=" + Date.now();
+  });
+
+  fsBtn.addEventListener("click", function () {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else if (stage.requestFullscreen) {
+      stage.requestFullscreen().catch(function () {});
+    }
+  });
+
+  document.addEventListener("fullscreenchange", function () {
+    fsBtn.setAttribute("aria-label", document.fullscreenElement ? "Exit full screen" : "Full screen");
+  });
+
+  // icon fallback if an icon.svg is missing
+  Array.prototype.forEach.call(document.querySelectorAll(".game-icon img"), function (img) {
+    img.addEventListener("error", function () {
+      var span = document.createElement("span");
+      span.className = "fallback";
+      span.textContent = img.getAttribute("data-fallback") || "?";
+      if (img.parentNode) img.parentNode.replaceChild(span, img);
+    });
+  });
+
+  syncFromHash();
+})();
+</script>
+</body>
+</html>
